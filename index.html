@@ -38,11 +38,11 @@ tfoot td.lead{background:var(--mark);color:var(--on-mark)}
 <b id="count"></b>
 <button id="more" aria-label="Add a player">+</button>
 <select id="win" aria-label="Who wins"><option value="high">Highest score wins</option><option value="low">Lowest score wins</option></select>
+<button id="sign">+/− negative</button>
 </div>
 <div class="wrap"><table id="t"></table></div>
 <div class="bar">
 <button class="main" id="add">Add round</button>
-<button id="sign">+/− last score</button>
 <button id="undo">Remove last round</button>
 <button id="reset">New game</button>
 </div>
@@ -71,7 +71,7 @@ function render(){
   const b=t.createTBody();
   s.rounds.forEach((r,n)=>row(b,n+1,(c,p)=>{
     const i=input(r[p],"Round "+(n+1)+", player "+(p+1),v=>r[p]=v);
-    i.inputMode="text";i.onfocus=()=>last=i;
+    i.inputMode="decimal";i.onfocus=()=>last=i;
     c.append(i);
   }));
   row(t.createTFoot(),"Total",()=>{});
@@ -99,6 +99,7 @@ $("sign").onclick=()=>{
   last.value=/^[-−]/.test(v)?v.slice(1):"-"+v;
   last.oninput();last.focus();
 };
+$("sign").onpointerdown=e=>e.preventDefault();
 $("reset").onclick=e=>{
   const b=e.target;
   if(!armed){b.textContent="Tap again to clear scores";armed=setTimeout(()=>{armed=null;b.textContent="New game"},3000);return}
