@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Scoresheet</title>
+<meta name="claude:search" content="A simple game scoresheet. Set the number of players, name them, enter scores round by round and see running totals and the leader. Looks like a ruled paper score pad.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#e7eeea;--paper:#fbfdfc;--ink:#172a45;--line:#b9cdd6;--mark:#ffe27a;--on-mark:#172a45;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#101a2a;--paper:#17253a;--ink:#e8f0f4;--line:#34495f}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#101a2a;--paper:#17253a;--ink:#e8f0f4;--line:#34495f}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:inherit}
+body{margin:0;padding:20px 12px;background:var(--bg);color:var(--ink);font:16px "Bricolage Grotesque",system-ui,sans-serif}
+main{max-width:760px;margin:auto}
+h1{margin:0 0 14px;font-size:2.2rem}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+button,select{font:inherit;color:var(--ink);background:var(--paper);border:1.5px solid var(--ink);border-radius:6px;padding:8px 14px;min-height:42px;cursor:pointer}
+button.main{background:var(--ink);color:var(--paper)}
+:focus-visible{outline:3px solid #e0a100;outline-offset:1px}
+.wrap{overflow-x:auto;background:var(--paper);border:1.5px solid var(--ink);border-radius:6px}
+table{border-collapse:collapse;width:100%}
+th,td{border:1px solid var(--line);padding:0;text-align:center;min-width:84px;height:44px}
+th:first-child,td:first-child{min-width:56px;width:56px;position:sticky;left:0;background:var(--paper)}
+input{width:100%;height:44px;border:0;background:transparent;color:inherit;font:inherit;text-align:center;font-variant-numeric:tabular-nums}
+thead input{font-weight:700}
+tfoot td{font-weight:700;font-size:1.5rem;border-top:3px double var(--ink);height:56px}
+tfoot td.lead{background:var(--mark);color:var(--on-mark)}
+</style>
+</head>
+<body>
+<main>
+<h1>Scoresheet</h1>
+<div class="bar">
+<span>Players</span>
+<button id="less" aria-label="Remove a player">−</button>
+<b id="count"></b>
+<button id="more" aria-label="Add a player">+</button>
+<select id="win" aria-label="Who wins"><option value="high">Highest score wins</option><option value="low">Lowest score wins</option></select>
+</div>
+<div class="wrap"><table id="t"></table></div>
+<div class="bar">
+<button class="main" id="add">Add round</button>
+<button id="sign">+/− last score</button>
+<button id="undo">Remove last round</button>
+<button id="reset">New game</button>
+</div>
+</main>
+<script>
+const KEY="scoresheet",$=id=>document.getElementById(id);
+let s={n:2,names:[],rounds:[[]],win:"high"},last=null,armed=null;
+try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.rounds)s=d}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}};
+const num=v=>parseFloat(String(v??"").replace(",",".").replace("−","-"))||0;
+const cols=()=>[...Array(s.n).keys()];
+function input(value,label,onInput){
+  const i=document.createElement("input");
+  i.value=value??"";i.setAttribute("aria-label",label);
+  i.oninput=()=>{onInput(i.value);save();totals()};
+  return i;
+}
+function row(parent,first,cell){
+  const tr=parent.insertRow();
+  tr.insertCell().textContent=first;
+  cols().forEach(p=>cell(tr.insertCell(),p));
+}
+function render(){
+  const t=$("t");t.innerHTML="";last=null;
+  row(t.createTHead(),"Round",(c,p)=>c.append(input(s.names[p]??"Player "+(p+1),"Name of player "+(p+1),v=>s.names[p]=v)));
+  const b=t.createTBody();
+  s.rounds.forEach((r,n)=>row(b,n+1,(c,p)=>{
+    const i=input(r[p],"Round "+(n+1)+", player "+(p+1),v=>r[p]=v);
+    i.inputMode="decimal";i.onfocus=()=>last=i;
+    c.append(i);
+  }));
+  row(t.createTFoot(),"Total",()=>{});
+  $("count").textContent=s.n;$("win").value=s.win;
+  totals();
+}
+function totals(){
+  const sums=cols().map(p=>Math.round(s.rounds.reduce((a,r)=>a+num(r[p]),0)*100)/100);
+  const best=Math[s.win==="high"?"max":"min"](...sums);
+  const played=s.rounds.some(r=>cols().some(p=>r[p]));
+  [...$("t").tFoot.rows[0].cells].slice(1).forEach((c,p)=>{
+    c.textContent=sums[p];
+    c.className=played&&sums[p]===best?"lead":"";
+  });
+}
+function change(fn){fn();save();render()}
+$("less").onclick=()=>change(()=>s.n=Math.max(1,s.n-1));
+$("more").onclick=()=>change(()=>s.n=Math.min(12,s.n+1));
+$("win").onchange=e=>change(()=>s.win=e.target.value);
+$("add").onclick=()=>{change(()=>s.rounds.push([]));$("t").tBodies[0].rows[s.rounds.length-1].cells[1].firstChild.focus()};
+$("undo").onclick=()=>change(()=>{s.rounds.pop();if(!s.rounds.length)s.rounds=[[]]});
+$("sign").onclick=()=>{
+  if(!last)return;
+  const v=last.value;
+  last.value=/^[-−]/.test(v)?v.slice(1):"-"+v;
+  last.oninput();last.focus();
+};
+$("reset").onclick=e=>{
+  const b=e.target;
+  if(!armed){b.textContent="Tap again to clear scores";armed=setTimeout(()=>{armed=null;b.textContent="New game"},3000);return}
+  clearTimeout(armed);armed=null;b.textContent="New game";
+  change(()=>s.rounds=[[]]);
+};
+render();
+</script>
+</body>
+</html>
