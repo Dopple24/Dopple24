@@ -71,7 +71,7 @@ function render(){
   const b=t.createTBody();
   s.rounds.forEach((r,n)=>row(b,n+1,(c,p)=>{
     const i=input(r[p],"Round "+(n+1)+", player "+(p+1),v=>r[p]=v);
-    i.inputMode="decimal";i.onfocus=()=>last=i;
+    i.inputMode="text";i.onfocus=()=>last=i;
     c.append(i);
   }));
   row(t.createTFoot(),"Total",()=>{});
